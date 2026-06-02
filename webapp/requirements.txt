@@ -1,0 +1,9 @@
+# MarkItDown Web UI dependencies
+# Core converter with all the common format extras (PDF, DOCX, XLSX, PPTX, audio, Azure).
+# youtube-transcription is intentionally omitted because youtube-transcript-api~=1.0.0
+# has no wheel for Python 3.13+/3.14. Add markitdown[youtube-transcription] on Py<=3.12.
+markitdown[pptx,docx,xlsx,xls,pdf,outlook,audio-transcription,az-doc-intel,az-content-understanding]>=0.1.6
+
+fastapi>=0.110
+uvicorn[standard]>=0.27
+python-multipart>=0.0.9

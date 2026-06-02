@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>MarkItDown — File to Markdown</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📝</text></svg>" />
+<script src="https://cdn.jsdelivr.net/npm/marked@12.0.0/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.0.9/dist/purify.min.js"></script>
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #171a21;
+    --panel-2: #1e222b;
+    --border: #2a2f3a;
+    --text: #e6e9ef;
+    --muted: #9aa3b2;
+    --accent: #6366f1;
+    --accent-hover: #4f46e5;
+    --good: #22c55e;
+    --bad: #ef4444;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: radial-gradient(1200px 600px at 80% -10%, #1b2030 0%, var(--bg) 55%);
+    color: var(--text);
+    min-height: 100vh;
+  }
+  header {
+    padding: 28px 24px 12px;
+    text-align: center;
+  }
+  header h1 { margin: 0; font-size: 28px; letter-spacing: -0.02em; }
+  header p { margin: 6px 0 0; color: var(--muted); font-size: 14px; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 16px 20px 60px; }
+
+  .dropzone {
+    border: 2px dashed var(--border);
+    border-radius: var(--radius);
+    background: var(--panel);
+    padding: 40px 24px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color .15s, background .15s, transform .05s;
+  }
+  .dropzone:hover { border-color: var(--accent); }
+  .dropzone.drag { border-color: var(--accent); background: var(--panel-2); transform: scale(1.005); }
+  .dropzone .big { font-size: 40px; }
+  .dropzone .hint { color: var(--muted); font-size: 13px; margin-top: 8px; }
+  .dropzone strong { color: var(--accent); }
+
+  .options {
+    display: flex; gap: 18px; flex-wrap: wrap; align-items: center;
+    margin: 16px 2px 0; color: var(--muted); font-size: 13px;
+  }
+  .options label { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; user-select: none; }
+  .options input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; }
+  .spacer { flex: 1; }
+  button {
+    font: inherit; border: none; border-radius: 9px; padding: 9px 16px;
+    background: var(--accent); color: white; cursor: pointer; font-weight: 600;
+    transition: background .15s, opacity .15s;
+  }
+  button:hover { background: var(--accent-hover); }
+  button.ghost { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); }
+  button.ghost:hover { background: var(--border); }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+
+  .files { margin-top: 18px; display: flex; flex-direction: column; gap: 14px; }
+
+  .card {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: var(--radius); overflow: hidden;
+  }
+  .card .top {
+    display: flex; align-items: center; gap: 10px; padding: 12px 16px;
+    border-bottom: 1px solid var(--border); background: var(--panel-2);
+  }
+  .card .name { font-weight: 600; font-size: 14px; word-break: break-all; }
+  .badge { font-size: 11px; padding: 3px 8px; border-radius: 999px; font-weight: 600; }
+  .badge.ok { background: rgba(34,197,94,.15); color: var(--good); }
+  .badge.err { background: rgba(239,68,68,.15); color: var(--bad); }
+  .badge.work { background: rgba(99,102,241,.15); color: var(--accent); }
+  .card .top .acts { margin-left: auto; display: flex; gap: 8px; }
+  .card .top .acts button { padding: 6px 12px; font-size: 12px; }
+
+  .tabs { display: flex; gap: 2px; padding: 8px 12px 0; }
+  .tab {
+    font-size: 12px; padding: 6px 12px; border-radius: 8px 8px 0 0; cursor: pointer;
+    color: var(--muted); border: 1px solid transparent; border-bottom: none;
+  }
+  .tab.active { color: var(--text); background: var(--panel-2); border-color: var(--border); }
+
+  .pane { padding: 0; }
+  pre.raw {
+    margin: 0; padding: 16px; max-height: 460px; overflow: auto;
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-size: 12.5px; line-height: 1.55; white-space: pre-wrap; word-break: break-word;
+    background: #0c0e13;
+  }
+  .preview { padding: 18px 22px; max-height: 460px; overflow: auto; background: #0c0e13; }
+  .preview img { max-width: 100%; }
+  .preview table { border-collapse: collapse; }
+  .preview th, .preview td { border: 1px solid var(--border); padding: 6px 10px; }
+  .preview pre { background: #171a21; padding: 12px; border-radius: 8px; overflow: auto; }
+  .preview code { background: #171a21; padding: 2px 5px; border-radius: 5px; }
+  .preview h1,.preview h2 { border-bottom: 1px solid var(--border); padding-bottom: .3em; }
+  .preview a { color: #8b8ff5; }
+
+  .errmsg { padding: 16px; color: #fca5a5; font-family: ui-monospace, monospace; font-size: 12.5px; }
+  .empty { color: var(--muted); text-align: center; padding: 30px; font-size: 14px; }
+  footer { text-align: center; color: var(--muted); font-size: 12px; padding: 10px 0 30px; }
+  footer a { color: var(--muted); }
+  .toast {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(20px);
+    background: var(--panel-2); border: 1px solid var(--border); color: var(--text);
+    padding: 10px 18px; border-radius: 10px; font-size: 13px; opacity: 0;
+    transition: opacity .2s, transform .2s; pointer-events: none;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+  <header>
+    <h1>📝 MarkItDown</h1>
+    <p>Convert PDF, Word, Excel, PowerPoint, HTML, images &amp; more into clean Markdown</p>
+  </header>
+
+  <div class="wrap">
+    <div id="dropzone" class="dropzone">
+      <div class="big">⬆️</div>
+      <div>Drag &amp; drop files here, or <strong>click to browse</strong></div>
+      <div class="hint">Supports .pdf .docx .xlsx .pptx .html .csv .json .xml images audio &amp; more</div>
+      <input id="fileInput" type="file" multiple hidden />
+    </div>
+
+    <div class="options">
+      <label title="Keep base64 image data URIs in the output instead of truncating them">
+        <input type="checkbox" id="keepData" /> Keep image data URIs
+      </label>
+      <label title="Enable installed 3rd-party MarkItDown plugins">
+        <input type="checkbox" id="usePlugins" /> Use plugins
+      </label>
+      <span class="spacer"></span>
+      <button id="downloadAll" class="ghost" disabled>Download all (.zip-less)</button>
+      <button id="clearBtn" class="ghost" disabled>Clear</button>
+    </div>
+
+    <div id="files" class="files">
+      <div class="empty" id="emptyState">No files yet — drop something above to get started.</div>
+    </div>
+  </div>
+
+  <footer>
+    Powered by <a href="https://github.com/microsoft/markitdown" target="_blank" rel="noopener">Microsoft MarkItDown</a> · runs entirely on your own server
+  </footer>
+
+  <div id="toast" class="toast"></div>
+
+<script>
+const dropzone = document.getElementById('dropzone');
+const fileInput = document.getElementById('fileInput');
+const filesEl = document.getElementById('files');
+const emptyState = document.getElementById('emptyState');
+const clearBtn = document.getElementById('clearBtn');
+const downloadAllBtn = document.getElementById('downloadAll');
+const toastEl = document.getElementById('toast');
+
+let cards = []; // { filename, markdown, ok }
+
+marked.setOptions({ gfm: true, breaks: false });
+
+function toast(msg) {
+  toastEl.textContent = msg;
+  toastEl.classList.add('show');
+  clearTimeout(toastEl._t);
+  toastEl._t = setTimeout(() => toastEl.classList.remove('show'), 1800);
+}
+
+dropzone.addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', () => {
+  if (fileInput.files.length) handleFiles(fileInput.files);
+  fileInput.value = '';
+});
+
+['dragenter', 'dragover'].forEach(ev =>
+  dropzone.addEventListener(ev, e => { e.preventDefault(); dropzone.classList.add('drag'); }));
+['dragleave', 'drop'].forEach(ev =>
+  dropzone.addEventListener(ev, e => { e.preventDefault(); dropzone.classList.remove('drag'); }));
+dropzone.addEventListener('drop', e => {
+  if (e.dataTransfer.files.length) handleFiles(e.dataTransfer.files);
+});
+
+clearBtn.addEventListener('click', () => {
+  cards = [];
+  filesEl.innerHTML = '';
+  filesEl.appendChild(emptyState);
+  updateButtons();
+});
+
+downloadAllBtn.addEventListener('click', () => {
+  cards.filter(c => c.ok).forEach((c, i) => setTimeout(() => downloadMd(c.filename, c.markdown), i * 120));
+});
+
+function updateButtons() {
+  const has = cards.length > 0;
+  clearBtn.disabled = !has;
+  downloadAllBtn.disabled = !cards.some(c => c.ok);
+}
+
+function baseName(name) {
+  return (name.replace(/\.[^.]+$/, '') || 'output');
+}
+
+function downloadMd(filename, markdown) {
+  const blob = new Blob([markdown], { type: 'text/markdown;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = baseName(filename) + '.md';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+async function handleFiles(fileList) {
+  emptyState.remove?.();
+  if (emptyState.parentNode) emptyState.parentNode.removeChild(emptyState);
+
+  const placeholders = [];
+  for (const f of fileList) {
+    const card = renderCard({ filename: f.name, status: 'work' });
+    filesEl.prepend(card);
+    placeholders.push(card);
+  }
+
+  const form = new FormData();
+  for (const f of fileList) form.append('files', f);
+  form.append('keep_data_uris', document.getElementById('keepData').checked);
+  form.append('use_plugins', document.getElementById('usePlugins').checked);
+
+  let data;
+  try {
+    const res = await fetch('/api/convert', { method: 'POST', body: form });
+    if (!res.ok) throw new Error('Server returned ' + res.status);
+    data = await res.json();
+  } catch (err) {
+    placeholders.forEach(p => p.replaceWith(renderCard({
+      filename: p.dataset.name, status: 'err', error: String(err)
+    })));
+    return;
+  }
+
+  data.results.forEach((r, i) => {
+    const real = renderCard({
+      filename: r.filename,
+      status: r.ok ? 'ok' : 'err',
+      markdown: r.markdown,
+      error: r.error,
+    });
+    placeholders[i].replaceWith(real);
+    if (r.ok) cards.push({ filename: r.filename, markdown: r.markdown, ok: true });
+  });
+  updateButtons();
+}
+
+function renderCard({ filename, status, markdown = '', error = '' }) {
+  const card = document.createElement('div');
+  card.className = 'card';
+  card.dataset.name = filename;
+
+  const badge = status === 'ok'
+    ? '<span class="badge ok">converted</span>'
+    : status === 'err'
+      ? '<span class="badge err">failed</span>'
+      : '<span class="badge work">converting…</span>';
+
+  let body = '';
+  if (status === 'work') {
+    body = '<div class="empty">Working…</div>';
+  } else if (status === 'err') {
+    body = `<div class="errmsg">${escapeHtml(error || 'Conversion failed.')}</div>`;
+  } else {
+    const id = 'c' + Math.random().toString(36).slice(2);
+    const html = DOMPurify.sanitize(marked.parse(markdown || ''));
+    body = `
+      <div class="tabs">
+        <div class="tab active" data-tab="prev">Preview</div>
+        <div class="tab" data-tab="raw">Markdown</div>
+      </div>
+      <div class="pane" data-pane="prev"><div class="preview">${html}</div></div>
+      <div class="pane" data-pane="raw" hidden><pre class="raw">${escapeHtml(markdown)}</pre></div>`;
+  }
+
+  const acts = status === 'ok'
+    ? `<button class="copyBtn">Copy</button><button class="ghost dlBtn">Download .md</button>`
+    : '';
+
+  card.innerHTML = `
+    <div class="top">
+      <span class="name">${escapeHtml(filename || 'file')}</span>
+      ${badge}
+      <span class="acts">${acts}</span>
+    </div>
+    ${body}`;
+
+  if (status === 'ok') {
+    card.querySelectorAll('.tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        card.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        tab.classList.add('active');
+        card.querySelectorAll('.pane').forEach(p => p.hidden = (p.dataset.pane !== tab.dataset.tab));
+      });
+    });
+    card.querySelector('.copyBtn').addEventListener('click', async () => {
+      await navigator.clipboard.writeText(markdown);
+      toast('Copied to clipboard');
+    });
+    card.querySelector('.dlBtn').addEventListener('click', () => downloadMd(filename, markdown));
+  }
+  return card;
+}
+
+function escapeHtml(s) {
+  return (s || '').replace(/[&<>"']/g, c => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[c]));
+}
+</script>
+</body>
+</html>
