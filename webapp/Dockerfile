@@ -19,5 +19,6 @@ COPY static ./static
 
 EXPOSE 8000
 
-# 0.0.0.0 so the container is reachable; override workers/port via env if needed.
-CMD ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8000"]
+# Shell form so ${PORT} is expanded at runtime. Render (and most PaaS) inject a
+# PORT env var the app must bind to; locally it falls back to 8000.
+CMD uvicorn app:app --host 0.0.0.0 --port ${PORT:-8000}

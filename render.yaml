@@ -1,0 +1,17 @@
+# Render Blueprint — deploys the MarkItDown web UI as a Docker web service.
+# In Render: New + > Blueprint > pick this repo. It reads this file automatically.
+# Docs: https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: markitdown-ui
+    runtime: docker
+    plan: free
+    region: oregon            # change to a region near you: frankfurt, singapore, ohio, oregon
+    branch: main
+    dockerfilePath: ./webapp/Dockerfile
+    dockerContext: ./webapp
+    healthCheckPath: /api/health
+    autoDeploy: true          # redeploy automatically on every push to main
+    envVars:
+      - key: MARKITDOWN_MAX_UPLOAD_MB
+        value: "100"
